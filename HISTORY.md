@@ -1,6 +1,33 @@
 Crass Change History
 ====================
 
+1.0.6 (2020-01-12)
+------------------
+
+* Number values are now limited to a maximum of `Float::MAX` and a minimum of
+  negative `Float::MAX`. (#11)
+
+* Added project metadata to the gemspec. (#9 - @orien)
+
+
+1.0.5 (2019-10-15)
+------------------
+
+* Removed test files from the gem. (#8 - @t-richards)
+
+
+1.0.4 (2018-04-08)
+------------------
+
+* Fixed whitespace warnings. (#7 - @yahonda)
+
+
+1.0.3 (2017-11-13)
+------------------
+
+* Added support for frozen string literals. (#3 - @flavorjones)
+
+
 1.0.2 (2015-04-17)
 ------------------
 

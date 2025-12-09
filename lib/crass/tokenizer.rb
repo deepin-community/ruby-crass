@@ -273,7 +273,7 @@ module Crass
     #
     # 4.3.15. http://dev.w3.org/csswg/css-syntax/#consume-the-remnants-of-a-bad-url
     def consume_bad_url
-      text = ''
+      text = String.new
 
       until @s.eos?
         if valid_escape?
@@ -373,7 +373,7 @@ module Crass
     #
     # 4.3.12. http://dev.w3.org/csswg/css-syntax/#consume-a-name
     def consume_name
-      result = ''
+      result = String.new
 
       until @s.eos?
         if match = @s.scan(RE_NAME)
@@ -405,7 +405,7 @@ module Crass
     #
     # 4.3.13. http://dev.w3.org/csswg/css-syntax/#consume-a-number
     def consume_number
-      repr = ''
+      repr = String.new
       type = :integer
 
       repr << @s.consume if @s.peek =~ RE_NUMBER_SIGN
@@ -429,27 +429,36 @@ module Crass
     # 4.3.3. http://dev.w3.org/csswg/css-syntax/#consume-a-numeric-token
     def consume_numeric
       number = consume_number
+      repr = number[0]
+      value = number[1]
+      type = number[2]
+
+      if type == :integer
+        value = value.to_i
+      else
+        value = value.to_f
+      end
 
       if start_identifier?(@s.peek(3))
         create_token(:dimension,
-          :repr  => number[0],
-          :type  => number[2],
-          :unit  => consume_name,
-          :value => number[1])
+          :repr => repr,
+          :type => type,
+          :unit => consume_name,
+          :value => value)
 
       elsif @s.peek == '%'
         @s.consume
 
         create_token(:percentage,
-          :repr  => number[0],
-          :type  => number[2],
-          :value => number[1])
+          :repr => repr,
+          :type => type,
+          :value => value)
 
       else
         create_token(:number,
-          :repr  => number[0],
-          :type  => number[2],
-          :value => number[1])
+          :repr => repr,
+          :type => type,
+          :value => value)
       end
     end
 
@@ -459,7 +468,7 @@ module Crass
     # 4.3.5. http://dev.w3.org/csswg/css-syntax/#consume-a-string-token
     def consume_string(ending = nil)
       ending = @s.current if ending.nil?
-      value  = ''
+      value  = String.new
 
       until @s.eos?
         case char = @s.consume
@@ -499,7 +508,7 @@ module Crass
     #
     # 4.3.7. http://dev.w3.org/csswg/css-syntax/#consume-a-unicode-range-token
     def consume_unicode_range
-      value = @s.scan(RE_HEX) || ''
+      value = @s.scan(RE_HEX) || String.new
 
       while value.length < 6
         break unless @s.peek == '?'
@@ -531,44 +540,44 @@ module Crass
     #
     # 4.3.6. http://dev.w3.org/csswg/css-syntax/#consume-a-url-token
     def consume_url
-      value = ''
+      value = String.new
 
       @s.scan(RE_WHITESPACE)
 
       until @s.eos?
         case char = @s.consume
-          when ')'
+        when ')'
+          break
+
+        when RE_WHITESPACE
+          @s.scan(RE_WHITESPACE)
+
+          if @s.eos? || @s.peek == ')'
+            @s.consume
             break
+          else
+            return create_token(:bad_url, :value => value + consume_bad_url)
+          end
 
-          when RE_WHITESPACE
-            @s.scan(RE_WHITESPACE)
+        when '"', "'", '(', RE_NON_PRINTABLE
+          # Parse error.
+          return create_token(:bad_url,
+            :error => true,
+            :value => value + consume_bad_url)
 
-            if @s.eos? || @s.peek == ')'
-              @s.consume
-              break
-            else
-              return create_token(:bad_url, :value => value + consume_bad_url)
-            end
-
-          when '"', "'", '(', RE_NON_PRINTABLE
+        when '\\'
+          if valid_escape?
+            value << consume_escaped
+          else
             # Parse error.
             return create_token(:bad_url,
               :error => true,
-              :value => value + consume_bad_url)
+              :value => value + consume_bad_url
+            )
+          end
 
-          when '\\'
-            if valid_escape?
-              value << consume_escaped
-            else
-              # Parse error.
-              return create_token(:bad_url,
-                :error => true,
-                :value => value + consume_bad_url
-              )
-            end
-
-          else
-            value << char
+        else
+          value << char
         end
       end
 
@@ -588,9 +597,19 @@ module Crass
       t = matches[:exponent_sign] == '-' ? -1 : 1
       e = matches[:exponent].to_i
 
-      # I know this looks nutty, but it's exactly what's defined in the spec,
-      # and it works.
-      s * (i + f * 10**-d) * 10**(t * e)
+      # I know this formula looks nutty, but it's exactly what's defined in the
+      # spec, and it works.
+      value = s * (i + f * 10**-d) * 10**(t * e)
+
+      # Maximum and minimum values aren't defined in the spec, but are enforced
+      # here for sanity.
+      if value > Float::MAX
+        value = Float::MAX
+      elsif value < -Float::MAX
+        value = -Float::MAX
+      end
+
+      value
     end
 
     # Creates and returns a new token with the given _properties_.

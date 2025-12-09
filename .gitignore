@@ -1,1 +1,5 @@
-.pc/
+.yardoc/
+doc/
+pkg/
+.DS_Store
+Gemfile.lock
